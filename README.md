@@ -16,7 +16,7 @@
 - Monitoring: `kube-prometheus-stack` recommended (Prometheus Operator + Grafana).
 - Logging: Fluent Bit DaemonSet to ensure one collector per node.
 - Secrets: **Not included** in repo. Use AWS Secrets Manager, HashiCorp Vault, or GitHub repo secrets for production.
-- State: `backend.tf.example` shows a recommended S3 + DynamoDB backend — create the bucket/table before using or use local state for testing.
+- State: `backend.tf` shows a recommended S3 + DynamoDB backend — create the bucket/table before using or use local state for testing.
 
 ## Quick start (dev)
 1. Install prerequisites: `terraform`, `awscli`, `kubectl`, `helm` (for local testing you can use `minikube` or `kind`).
@@ -70,4 +70,33 @@ tresata_devops_project/
 └─ scripts/
    ├─ kubeconfig_fetch.sh
    └─ install_local.sh
+
+
+How to use instructions:
+
+Fetch kubeconfig:
+-----------------
+./scripts/kubeconfig_fetch.sh $(terraform output -raw cluster_name)
+kubectl get nodes
+
+K8s manifests for deployment:
+-----------------------------
+kubectl apply -f k8s/networkpolicies/default-deny.yaml
+kubectl apply -f k8s/rbac/monitoring-rbac.yaml
+kubectl apply -f k8s/daemonsets/fluentbit-daemonset.yaml
+kubectl apply -f k8s/prometheus/prometheus-rules.yaml
+
+Local (Minikube) for the secretes: 
+---------------------------------
+Make it executable: chmod +x scripts/install_local.sh.
+
+./scripts/install_local.sh
+
+# after that apply k8s manifests
+kubectl apply -f k8s/networkpolicies/default-deny.yaml
+kubectl apply -f k8s/daemonsets/fluentbit-daemonset.yaml
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+helm install kp prometheus-community/kube-prometheus-stack --namespace monitoring --create-namespace
+
 
