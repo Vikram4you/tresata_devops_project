@@ -1,0 +1,45 @@
+{
+    "annotations": { "list": [] },
+    "editable": true,
+    "gnetId": null,
+    "graphTooltip": 0,
+    "id": null,
+    "panels": [
+      {
+        "type": "graph",
+        "title": "Cluster CPU Utilization (avg)",
+        "targets": [
+          {
+            "expr": "100 - (avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+            "refId": "A"
+          }
+        ],
+        "datasource": null
+      },
+      {
+        "type": "graph",
+        "title": "Node Memory Usage (%)",
+        "targets": [
+          {
+            "expr": "(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100",
+            "refId": "B"
+          }
+        ],
+        "datasource": null
+      },
+      {
+        "type": "graph",
+        "title": "Fluent Bit Outputs (per node)",
+        "targets": [
+          {
+            "expr": "increase(fluentbit_output_total[5m])",
+            "refId": "C"
+          }
+        ],
+        "datasource": null
+      }
+    ],
+    "title": "Assessment Cluster Overview",
+    "uid": null,
+    "version": 1
+  }  

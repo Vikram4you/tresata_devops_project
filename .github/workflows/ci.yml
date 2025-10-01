@@ -1,0 +1,89 @@
+name: tresata_CI_pipeline
+
+on:
+  pull_request:
+    branches: [ main, dev ]
+  push:
+    branches: [ main, dev ]
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    env:
+      TF_IN_AUTOMATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.4.6
+
+      - name: Terraform fmt
+        run: terraform -chdir=terraform fmt -check
+
+      - name: Terraform init
+        working-directory: terraform
+        run: terraform init
+
+      - name: Terraform validate
+        working-directory: terraform
+        run: terraform validate || true
+
+      - name: Run terraform plan
+        if: github.event_name == 'pull_request'
+        working-directory: terraform
+        run: |
+          terraform plan -var-file=environments/dev.tfvars -out=tfplan.binary
+          terraform show -no-color -json tfplan.binary > tfplan.json
+
+      - name: Upload plan as artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan
+          path: terraform/tfplan.json
+
+      - name: Run tfsec (security scan of terraform)
+        working-directory: terraform
+        run: |
+          curl -sSL https://raw.githubusercontent.com/aquasecurity/tfsec/master/scripts/install_linux.sh | bash
+          tfsec .
+
+      - name: Install trivy
+        if: env.SCAN_IMAGE == 'true'
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+
+      - name: Trivy image scan (example)
+        if: env.SCAN_IMAGE == 'true'
+        run: trivy image --severity HIGH,CRITICAL ${{ env.TARGET_IMAGE }} || true
+
+  comment-plan:
+    needs: terraform
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download plan artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan
+      - name: Comment PR with plan
+        uses: peter-evans/create-or-update-comment@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          issue-number: ${{ github.event.pull_request.number }}
+          body: |
+            ## Terraform plan (auto-generated)
+            <details>
+            <summary>Show plan (json)</summary>
+
+            ```json
+            $(sed -n '1,4000p' terraform/tfplan.json || true)
+            ```
+            </details>
+
+            **Notes**
+            - Run `terraform apply` to apply changes (not done by CI).
